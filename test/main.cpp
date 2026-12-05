@@ -1,22 +1,18 @@
-#include <cmath>
+// LottLibsTest: build a cave, print it, build its distance-map graph.
+// The navigator walk this test used to drive (NavigatorGraph, Router::RouteCtx)
+// moved out of Lott-Libs into CuteLott's src/navigators, so it is not tested
+// here any more (CuteLott specs/tools/linux_build.md LB-08).
 #include <iostream>
 #include <vector>
 
 #include "GridToGraph.hpp"
 #include "GridTypes.hpp"
-#include "NavigatorGraph.hpp"
-#include "Router.hpp"
 // #define USE_CUTE_CAVE
 #ifndef USE_CUTE_CAVE
 #include "core/Cave.h"
 #else
 #include "cute/CuteCave.hpp"
 #endif
-std::pair<float, float> computeDirection(float angleDeg) {
-  const double MYPI = 3.14159265358979323846;
-  double radians = angleDeg * (MYPI / 180.0);
-  return {std::cos(radians), std::sin(radians)};
-}
 
 Cave::TileMap makeCave() {
   // Generate the cave
@@ -109,90 +105,16 @@ int main() {
     }
   }
 
-  auto graph = DistanceMap::GridToGraph::makeGraph(grid);
-  auto pathGrid(grid);
-  DistanceMap::Router::Info info;
-  info.mCaveHeight = 32;
-  info.mCellWidth = 8;
-  info.mCellHeight = 8;
-  DistanceMap::Routing::NavigatorGraph navGraph(graph, info);
-  DistanceMap::GridType::Vec2 from(300, 250);
-  DistanceMap::GridType::Vec2 to(1950, 1086);
-  DistanceMap::Router::RouteCtx *ctx = new DistanceMap::Router::RouteCtx();
-  ctx->type = -1;
-  int count = 2000;
-  int mv = 1;
-  bool reached_target = false;
-  DistanceMap::GridType::Point toPnt = {
-      (int)(to.x / (info.mCellWidth * DistanceMap::CELL_MULT)),
-      (int)(to.y / (info.mCellHeight * DistanceMap::CELL_MULT))};
-  DistanceMap::GridType::Point prevPnt = toPnt;
-#if 1
-  do {
-    DistanceMap::GridType::Point fromPnt = {
-        (int)(from.x / (info.mCellWidth * DistanceMap::CELL_MULT)),
-        (int)(from.y / (info.mCellHeight * DistanceMap::CELL_MULT))};
-    reached_target =
-        (fromPnt.first == toPnt.first && fromPnt.second == toPnt.second);
-    /*
-if (prevPnt != fromPnt) {
-  if (pathGrid[fromPnt.second][fromPnt.first] == 'x') {
-    std::cerr << "ERROR: LOOPED BACK TO " << fromPnt.first << ","
-              << fromPnt.second << std::endl;
-    break;
+  const auto graph = DistanceMap::GridToGraph::makeGraph(grid);
+  std::cerr << "GRAPH nodes=" << graph.baseNodes.size()
+            << " edges=" << graph.baseEdges.size()
+            << " deadEnds=" << graph.deadEnds.size()
+            << " levels=" << graph.abstractLevels.size() << std::endl;
+
+  if (graph.baseNodes.empty()) {
+    std::cerr << "ERROR: EMPTY GRAPH" << std::endl;
+    return 1;
   }
-}
-*/
-    prevPnt = fromPnt;
-    if (pathGrid[fromPnt.second][fromPnt.first] == 0) {
-      std::cerr << "ERROR: WALL " << fromPnt.first << "," << fromPnt.second
-                << std::endl;
-      break;
-    }
-    pathGrid[fromPnt.second][fromPnt.first] = 'x';
-    float ang = navGraph.getMoveDirection(ctx, from, to, 0, 1.0f);
-    // std::pair<float, float> mv = computeDirection(ang); // Not needed for
-    // resolveMove
-
-    // Resolve move with sliding
-    DistanceMap::GridType::Vec2 nextPos = navGraph.resolveMove(from, ang, 13);
-
-    // Calculate effective movement for logging
-    float movedX = nextPos.x - from.x;
-    float movedY = nextPos.y - from.y;
-
-    from = nextPos;
-    DistanceMap::GridType::Point nw = {
-        (int)(from.x / (info.mCellWidth * DistanceMap::CELL_MULT)),
-        (int)(from.y / (info.mCellHeight * DistanceMap::CELL_MULT))};
-    std::cerr << "CTV MV " << movedX << "," << movedY << "  ang " << ang
-              << " cell: " << fromPnt.first << "," << fromPnt.second << " -> "
-              << nw.first << "," << nw.second << std::endl;
-
-  } while (!reached_target && (--count > 0));
-  delete ctx;
-#endif
-  for (int row = 0; row < pathGrid.size(); ++row) {
-    for (int col = 0; col < pathGrid[0].size(); ++col) {
-      int v = pathGrid[row][col];
-      if (toPnt.first == col && toPnt.second == row) {
-        std::cerr << "T";
-      } else if (v == 0) {
-        std::cerr << "#";
-      } else if (v == 'x') {
-        std::cerr << "x";
-      } else {
-        std::cerr << " ";
-      }
-    }
-    std::cerr << std::endl;
-  }
-
-  if (reached_target) {
-    std::cerr << "OK: PATH FOUND" << std::endl;
-  } else {
-    std::cerr << "ERROR: NO PATH" << std::endl;
-  }
-
-  return reached_target ? 0 : 1;
+  std::cerr << "OK: GRAPH BUILT" << std::endl;
+  return 0;
 }
